@@ -1,0 +1,30 @@
+<svg width="800" height="600" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grad-bajawa-arabica-natural-process" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B3B2B" />
+      <stop offset="100%" stop-color="#C67B3A" />
+    </linearGradient>
+    <pattern id="grain" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="20" cy="20" r="1" fill="rgba(255,255,255,0.06)" />
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#grad-bajawa-arabica-natural-process)" />
+  <rect width="800" height="600" fill="url(#grain)" />
+  <!-- Watermark badge -->
+  <rect x="310" y="160" width="180" height="36" rx="18" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.2)" />
+  <text x="400" y="183" font-family="'DM Sans', sans-serif" font-size="13" font-weight="600" letter-spacing="2" fill="#E6DFD3" text-anchor="middle">FLOJAVA SPECIALTY</text>
+  <!-- Coffee Bean Symbol -->
+  <g transform="translate(380, 220)" opacity="0.75" fill="#E6DFD3">
+    <path d="M20 0C8.95 0 0 8.95 0 20s8.95 20 20 20 20-8.95 20-20S31.05 0 20 0zm0 35c-8.28 0-15-6.72-15-15 0-2.82.78-5.46 2.14-7.72C8.89 17.65 13.9 23 20 23s11.11-5.35 12.86-10.72c1.36 2.26 2.14 4.9 2.14 7.72 0 8.28-6.72 15-15 15z" />
+  </g>
+  <!-- Title -->
+  <text x="400" y="320" font-family="'Cormorant Garamond', Georgia, serif" font-size="42" font-weight="700" fill="#FDFBF7" text-anchor="middle">
+    Bajawa Natural
+  </text>
+  <!-- Subtitle -->
+  <text x="400" y="365" font-family="'DM Sans', sans-serif" font-size="18" font-weight="400" fill="#E6DFD3" text-anchor="middle" opacity="0.9">
+    Ngada, Flores · Slow Dry
+  </text>
+  <!-- Border frame -->
+  <rect x="30" y="30" width="740" height="540" rx="8" fill="none" stroke="rgba(230,223,211,0.2)" stroke-width="1.5" />
+</svg>
