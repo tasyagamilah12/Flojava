@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: 'Flojava — Specialty Coffee, Cocoa, Spices & Wellness',
   description:
     'B2B2C Specialty Commodity Marketplace Indonesia. Hubungkan langsung koperasi petani kopi, kakao, dan rempah Nusantara dengan roastery dan industri melalui sistem negosiasi RFQ interaktif.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({

@@ -4,6 +4,7 @@ import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRoleStore } from '@/stores/useRoleStore';
+import { Role } from '@/types/user';
 import {
   Menu,
   X,
@@ -13,6 +14,10 @@ import {
   LayoutDashboard,
   Package,
   Layers,
+  Store,
+  AlertTriangle,
+  MessageSquareWarning,
+  Tags,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -35,13 +40,26 @@ const SELLER_NAV_ITEMS: NavItem[] = [
   { label: 'Produk Saya', href: '/marketplace', icon: Package },
 ];
 
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Vendor', href: '/admin/vendors', icon: Store },
+  { label: 'Komplain', href: '/admin/complaints', icon: AlertTriangle },
+  { label: 'Ulasan', href: '/admin/reviews', icon: MessageSquareWarning },
+  { label: 'Kategori', href: '/admin/categories', icon: Tags },
+];
+
+function getNavItemsByRole(role: Role): NavItem[] {
+  if (role === 'admin') return ADMIN_NAV_ITEMS;
+  if (role === 'seller') return SELLER_NAV_ITEMS;
+  return BUYER_NAV_ITEMS;
+}
+
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const role = useRoleStore((state) => state.role);
   const pathname = usePathname();
 
-  const isBuyer = role === 'buyer';
-  const navItems = isBuyer ? BUYER_NAV_ITEMS : SELLER_NAV_ITEMS;
+  const navItems = getNavItemsByRole(role);
 
   const toggleMobileMenu = useCallback(() => {
     setMobileMenuOpen((prev) => !prev);
@@ -74,14 +92,14 @@ export function Navbar() {
           className="hidden md:flex md:items-center md:gap-1 lg:gap-2"
         >
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
             const IconComponent = item.icon;
             return (
               <Link
                 key={item.label}
                 href={item.href}
                 className={cn(
-                  'relative flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors',
+                  'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   isActive
                     ? 'bg-cream text-primary font-semibold'
                     : 'text-text-dark/80 hover:bg-cream/70 hover:text-primary'
@@ -113,16 +131,31 @@ export function Navbar() {
         {/* Role Tag & Mobile Menu Trigger */}
         <div className="flex items-center gap-3">
           {/* Active Mode Pill Indicator */}
-          <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-cream border border-border px-3 py-1 text-xs text-text-dark font-medium">
+          <div
+            className={cn(
+              'hidden sm:flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium',
+              role === 'admin'
+                ? 'bg-espresso border-espresso text-white'
+                : 'bg-cream border-border text-text-dark'
+            )}
+          >
             <span
               className={cn(
                 'h-2 w-2 rounded-full',
-                isBuyer ? 'bg-emerald-600' : 'bg-caramel'
+                role === 'buyer'
+                  ? 'bg-emerald-600'
+                  : role === 'seller'
+                  ? 'bg-caramel'
+                  : 'bg-caramel'
               )}
               aria-hidden="true"
             />
-            <span className="text-[11px] text-muted">Akses:</span>
-            <span className="font-semibold text-primary capitalize">{role}</span>
+            <span className={cn('text-[11px]', role === 'admin' ? 'text-white/75' : 'text-muted')}>
+              Akses:
+            </span>
+            <span className={cn('font-semibold capitalize', role === 'admin' ? 'text-white' : 'text-primary')}>
+              {role}
+            </span>
           </div>
 
           {/* Hamburger button (Mobile) */}
@@ -150,7 +183,7 @@ export function Navbar() {
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
               const IconComponent = item.icon;
               return (
                 <Link

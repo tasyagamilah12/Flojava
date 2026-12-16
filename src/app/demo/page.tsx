@@ -3,14 +3,16 @@
 import React, { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRoleStore } from '@/stores/useRoleStore';
+import { StockDemoPanel } from '@/components/demo/StockDemoPanel';
+import { GrowthFeaturesPanel } from '@/components/demo/GrowthFeaturesPanel';
 
 import { Role } from '@/types/user';
 import {
   Film,
   User,
   Store,
+  ShieldCheck,
   ArrowRight,
-
   ShoppingBag,
   FileText,
   RefreshCw,
@@ -19,8 +21,9 @@ import {
   LayoutDashboard,
   Send,
   SlidersHorizontal,
+  AlertTriangle,
+  MessageSquareWarning,
 } from 'lucide-react';
-
 
 interface DemoScenario {
   id: number;
@@ -119,13 +122,51 @@ const SELLER_SCENARIOS: DemoScenario[] = [
   },
 ];
 
+const ADMIN_SCENARIOS: DemoScenario[] = [
+  {
+    id: 10,
+    role: 'admin',
+    title: 'Admin Dashboard & Analytics',
+    description: 'Pantau GMV 7/30 hari, komisi 5%, grafik SVG harian, donat kategori, dan ekspor CSV.',
+    url: '/admin/dashboard',
+    icon: LayoutDashboard,
+    tag: 'GMV & Komisi',
+  },
+  {
+    id: 11,
+    role: 'admin',
+    title: 'Verifikasi Vendor Koperasi',
+    description: 'Tinjau dokumen KTP/NIB/NPWP, setujui atau tolak vendor pending, dan kelola status aktif.',
+    url: '/admin/vendors',
+    icon: ShieldCheck,
+    tag: 'F-09 / F-11',
+  },
+  {
+    id: 12,
+    role: 'admin',
+    title: 'Resolusi Komplain Pesanan',
+    description: 'Selesaikan sengketa pembeli dengan pilihan refund penuh, sebagian, atau penolakan.',
+    url: '/admin/complaints',
+    icon: AlertTriangle,
+    tag: 'F-56 / F-57',
+  },
+  {
+    id: 13,
+    role: 'admin',
+    title: 'Moderasi Ulasan Produk',
+    description: 'Sembunyikan atau tampilkan kembali ulasan pembeli dengan sinkronisasi rating otomatis.',
+    url: '/admin/reviews',
+    icon: MessageSquareWarning,
+    tag: 'F-51 Moderasi',
+  },
+];
+
 export default function DemoModePage() {
   const router = useRouter();
   const { role, setRole, toggle } = useRoleStore();
 
   const handleLaunchScenario = useCallback(
     (scenario: DemoScenario) => {
-      // Set the required role first to guarantee zero fumbling during presentation
       setRole(scenario.role);
       router.push(scenario.url);
     },
@@ -133,6 +174,8 @@ export default function DemoModePage() {
   );
 
   const isBuyer = role === 'buyer';
+  const isAdmin = role === 'admin';
+  const nextRoleLabel = role === 'buyer' ? 'Seller' : role === 'seller' ? 'Admin' : 'Buyer';
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 space-y-10">
@@ -159,6 +202,8 @@ export default function DemoModePage() {
               <strong className="text-sm text-primary capitalize flex items-center gap-1.5">
                 {isBuyer ? (
                   <User className="h-4 w-4 text-caramel" aria-hidden="true" />
+                ) : isAdmin ? (
+                  <ShieldCheck className="h-4 w-4 text-espresso" aria-hidden="true" />
                 ) : (
                   <Store className="h-4 w-4 text-secondary" aria-hidden="true" />
                 )}
@@ -172,7 +217,7 @@ export default function DemoModePage() {
               aria-label="Toggle role directly"
               className="rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#152e22] transition-colors"
             >
-              Toggle → {isBuyer ? 'Seller' : 'Buyer'}
+              Toggle → {nextRoleLabel}
             </button>
           </div>
         </div>
@@ -274,6 +319,59 @@ export default function DemoModePage() {
             })}
           </div>
         </div>
+
+        {/* Section 3: Admin Scenarios */}
+        <div className="mt-12 space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-espresso" aria-hidden="true" />
+            <h2 className="font-serif text-xl font-bold text-primary">
+              ADMIN SCENARIOS (Tata Kelola &amp; Moderasi Platform)
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {ADMIN_SCENARIOS.map((sc) => {
+              const _Icon = sc.icon; void _Icon;
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => handleLaunchScenario(sc)}
+                  className="group flex flex-col justify-between rounded-2xl border border-espresso/20 bg-cream/30 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-espresso hover:bg-white hover:shadow-md active:scale-[0.98]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-espresso text-white text-xs font-bold font-mono">
+                        {sc.id}
+                      </span>
+                      <span className="rounded bg-espresso/10 px-2 py-0.5 text-[9px] font-bold text-espresso">
+                        {sc.tag}
+                      </span>
+                    </div>
+
+                    <h3 className="font-serif text-base font-bold text-primary group-hover:text-caramel transition-colors">
+                      {sc.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-text-dark/70 leading-relaxed">
+                      {sc.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] font-semibold text-espresso">
+                    <span className="font-mono text-muted">{sc.url}</span>
+                    <span className="flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                      Buka <ArrowRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section 4: Phase 5C Reserved Stock Simulator */}
+        <StockDemoPanel />
+        <GrowthFeaturesPanel/>
       </div>
     </div>
   );

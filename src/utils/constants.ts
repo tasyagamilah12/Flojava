@@ -1,0 +1,3 @@
+export const COMMISSION_RATE = 0.05;
+export const CHECKOUT_RESERVATION_TTL_MS = 15 * 60 * 1000;
+export const CONTRACT_RESERVATION_TTL_MS = 48 * 60 * 60 * 1000;

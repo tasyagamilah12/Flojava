@@ -93,9 +93,9 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
 
     if (target) {
       const aggregate = get().getAggregateRating(target.productId);
-      if (aggregate) {
-        useProductStore.getState().updateProductRating(target.productId, aggregate.score, aggregate.count);
-      }
+      useProductStore
+        .getState()
+        .updateProductRating(target.productId, aggregate?.score ?? 0, aggregate?.count ?? 0);
     }
   },
 
@@ -115,9 +115,9 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
 
     if (target) {
       const aggregate = get().getAggregateRating(target.productId);
-      if (aggregate) {
-        useProductStore.getState().updateProductRating(target.productId, aggregate.score, aggregate.count);
-      }
+      useProductStore
+        .getState()
+        .updateProductRating(target.productId, aggregate?.score ?? 0, aggregate?.count ?? 0);
     }
   },
 
