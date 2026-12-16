@@ -3,9 +3,10 @@
 import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useProductStore } from '@/stores/useProductStore';
 import { useRoleStore } from '@/stores/useRoleStore';
+import { useCartStore } from '@/stores/useCartStore';
 import { Badge } from '@/components/ui/Badge';
 import { StarRating } from '@/components/ui/StarRating';
 import { ProductSpec } from '@/components/product/ProductSpec';
@@ -29,20 +30,37 @@ import { cn } from '@/utils/cn';
 
 export default function ProductDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const slug = params?.slug as string;
   const getBySlug = useProductStore((s) => s.getBySlug);
   const allProducts = useProductStore((s) => s.products);
 
   const product = getBySlug(slug);
-  const role = useRoleStore((s) => s.role);
-  const eligibleOrderId = role === 'buyer' ? 'FLJ-2026-001' : null;
+  const currentUser = useRoleStore((s) => s.currentUser);
+  const addItemToCart = useCartStore((s) => s.addItem);
+  const cartItems = useCartStore((s) => s.items);
+
+  const eligibleOrderId = currentUser?.role === 'buyer' ? 'FLJ-2026-001' : null;
 
   const [imageError, setImageError] = useState(false);
   const [cartItem, setCartItem] = useState<{ variant: PackagingVariant; qty: number } | null>(null);
 
-  const handleVariantSelect = useCallback((variant: PackagingVariant, qty: number) => {
-    setCartItem({ variant, qty });
-  }, []);
+  const handleVariantSelect = useCallback(
+    (variant: PackagingVariant, qty: number) => {
+      if (!product) return;
+      addItemToCart(product.id, variant.id, qty);
+      setCartItem({ variant, qty });
+    },
+    [product, addItemToCart]
+  );
+
+  const handleProceedToCheckout = useCallback(() => {
+    if (!currentUser || currentUser.role !== 'buyer') {
+      router.push('/login?redirect=/checkout&requiredRole=buyer');
+      return;
+    }
+    router.push('/checkout');
+  }, [currentUser, router]);
 
   const isB2C = product?.listingType === 'b2c-retail';
 
@@ -79,6 +97,7 @@ export default function ProductDetailPage() {
     : 0;
 
   const originTag = `${product.origin.region}, ${product.origin.province} · ${product.spec.variety || product.category}`.toUpperCase();
+  const totalCartUnits = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -115,7 +134,6 @@ export default function ProductDetailPage() {
                 onError={() => setImageError(true)}
               />
             ) : (
-              /* Inline Fallback Graphic */
               <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1B3B2B] to-[#8C6239] p-6 text-center text-[#FDFBF7]">
                 <Coffee className="h-16 w-16 text-[#E6DFD3] opacity-80 mb-3" aria-hidden="true" />
                 <span className="font-serif text-2xl font-bold">{product.name}</span>
@@ -196,7 +214,9 @@ export default function ProductDetailPage() {
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <div className="flex items-center gap-1.5 font-medium text-text-dark">
               <span>Pemasok:</span>
-              <strong className="text-primary font-semibold">Koperasi Petani {product.origin.region.split(',')[0]}</strong>
+              <strong className="text-primary font-semibold">
+                Koperasi Petani {product.origin.region.split(',')[0]}
+              </strong>
             </div>
 
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 border border-emerald-200">
@@ -211,7 +231,6 @@ export default function ProductDetailPage() {
 
           {/* Price Overview Highlight */}
           {isB2C ? (
-            /* B2C: show lowest variant price */
             <div className="rounded-2xl border border-border bg-cream/30 p-4">
               <div className="text-xs text-muted">Harga mulai dari:</div>
               <div className="flex items-baseline gap-2 mt-1">
@@ -228,7 +247,6 @@ export default function ProductDetailPage() {
               </div>
             </div>
           ) : (
-            /* B2B: show per-kg price with min order */
             <div className="rounded-2xl border border-border bg-cream/30 p-4">
               <div className="text-xs text-muted">Mulai dari harga minimum order:</div>
               <div className="flex items-baseline gap-2 mt-1">
@@ -244,7 +262,8 @@ export default function ProductDetailPage() {
                 )}
               </div>
               <div className="mt-1 text-xs text-text-dark/70">
-                Minimal pemesanan: <strong>{formatWeight(product.minOrderKg)}</strong> · Kapasitas siap kirim: <strong>{formatWeight(product.stockKg)}</strong>
+                Minimal pemesanan: <strong>{formatWeight(product.minOrderKg)}</strong> · Kapasitas siap kirim:{' '}
+                <strong>{formatWeight(product.stockKg)}</strong>
               </div>
             </div>
           )}
@@ -255,19 +274,39 @@ export default function ProductDetailPage() {
           {/* B2C: Variant Selector */}
           {isB2C && product.variants && product.variants.length > 0 && (
             <RetailVariantSelector
+              productId={product.id}
               variants={product.variants}
               onSelect={handleVariantSelect}
             />
           )}
 
-          {/* Cart confirmation banner (B2C) */}
-          {isB2C && cartItem && (
-            <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 animate-in fade-in slide-in-from-bottom-1" role="status">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
-              <span>
-                <strong>{cartItem.qty}×</strong> kemasan{' '}
-                {cartItem.variant.size}{cartItem.variant.unit} ditambahkan ke keranjang! (simulasi demo)
-              </span>
+          {/* Cart confirmation banner & Checkout button (B2C) */}
+          {isB2C && (cartItem || totalCartUnits > 0) && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 animate-in fade-in slide-in-from-bottom-1"
+              role="status"
+            >
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>
+                  {cartItem ? (
+                    <>
+                      <strong>{cartItem.qty}&times;</strong> kemasan {cartItem.variant.size}
+                      {cartItem.variant.unit} masuk ke keranjang.
+                    </>
+                  ) : (
+                    <>Ada <strong>{totalCartUnits}</strong> item di keranjang Anda.</>
+                  )}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleProceedToCheckout}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#152e22] transition-colors"
+              >
+                Lanjut ke Checkout &rarr;
+              </button>
             </div>
           )}
 
@@ -284,10 +323,8 @@ export default function ProductDetailPage() {
 
       {/* 3. Below-the-Fold Technical Spec & Full Narrative */}
       <section className="space-y-12 border-t border-border pt-12">
-        {/* Technical Specification Table */}
         <ProductSpec spec={product.spec} stockKg={product.stockKg} />
 
-        {/* Flavor Notes & Sensori */}
         {product.spec.flavorNotes && product.spec.flavorNotes.length > 0 && (
           <div className="rounded-2xl border border-border bg-white p-6 shadow-sm">
             <div className="flex items-center gap-2 mb-3">
@@ -312,7 +349,6 @@ export default function ProductDetailPage() {
           </div>
         )}
 
-        {/* Detailed Description */}
         <div className="rounded-2xl border border-border bg-white p-6 shadow-sm">
           <h3 className="font-serif text-xl font-bold text-primary mb-3">
             Narasi Asal &amp; Pengolahan Kebun
@@ -323,14 +359,12 @@ export default function ProductDetailPage() {
           </p>
         </div>
 
-        {/* Customer Reviews Section */}
         <ReviewList
           productId={product.id}
           productName={product.name}
           eligibleOrderId={eligibleOrderId}
         />
 
-        {/* Similar Products Shelf */}
         {similarProducts.length > 0 && (
           <div className="pt-4">
             <div className="mb-6 flex items-center justify-between">
@@ -346,7 +380,7 @@ export default function ProductDetailPage() {
                 href="/marketplace"
                 className="text-xs font-semibold text-secondary hover:text-caramel underline underline-offset-4"
               >
-                Lihat Semua Komoditas →
+                Lihat Semua Komoditas &rarr;
               </Link>
             </div>
 

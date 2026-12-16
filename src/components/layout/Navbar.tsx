@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useRoleStore } from '@/stores/useRoleStore';
 import { Role } from '@/types/user';
 import {
@@ -10,14 +10,15 @@ import {
   X,
   Coffee,
   FileText,
-  Bell,
+  ShoppingCart,
   LayoutDashboard,
   Package,
-  Layers,
   Store,
   AlertTriangle,
   MessageSquareWarning,
   Tags,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -28,16 +29,20 @@ interface NavItem {
   badge?: string;
 }
 
+const PUBLIC_NAV_ITEMS: NavItem[] = [
+  { label: 'Marketplace', href: '/marketplace', icon: Coffee },
+];
+
 const BUYER_NAV_ITEMS: NavItem[] = [
   { label: 'Marketplace', href: '/marketplace', icon: Coffee },
-  { label: 'RFQ Saya', href: '/rfq/rfq-001', icon: FileText, badge: '2' },
-  { label: 'Notifikasi', href: '#notifikasi', icon: Bell },
+  { label: 'RFQ Saya', href: '/rfq', icon: FileText },
+  { label: 'Checkout', href: '/checkout', icon: ShoppingCart },
 ];
 
 const SELLER_NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', href: '/seller/dashboard', icon: LayoutDashboard },
-  { label: 'RFQ Masuk', href: '/seller/rfq/rfq-001', icon: FileText, badge: '1 Baru' },
-  { label: 'Produk Saya', href: '/marketplace', icon: Package },
+  { label: 'Dashboard Seller', href: '/seller/dashboard', icon: LayoutDashboard },
+  { label: 'RFQ Masuk', href: '/seller/rfq/rfq-001', icon: FileText },
+  { label: 'Katalog Produk', href: '/marketplace', icon: Package },
 ];
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
@@ -48,7 +53,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Kategori', href: '/admin/categories', icon: Tags },
 ];
 
-function getNavItemsByRole(role: Role): NavItem[] {
+function getNavItems(isLoggedIn: boolean, role: Role): NavItem[] {
+  if (!isLoggedIn) return PUBLIC_NAV_ITEMS;
   if (role === 'admin') return ADMIN_NAV_ITEMS;
   if (role === 'seller') return SELLER_NAV_ITEMS;
   return BUYER_NAV_ITEMS;
@@ -56,10 +62,12 @@ function getNavItemsByRole(role: Role): NavItem[] {
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const role = useRoleStore((state) => state.role);
+  const { role, currentUser, logout } = useRoleStore();
   const pathname = usePathname();
+  const router = useRouter();
 
-  const navItems = getNavItemsByRole(role);
+  const isLoggedIn = Boolean(currentUser);
+  const navItems = getNavItems(isLoggedIn, role);
 
   const toggleMobileMenu = useCallback(() => {
     setMobileMenuOpen((prev) => !prev);
@@ -68,6 +76,13 @@ export function Navbar() {
   const closeMobileMenu = useCallback(() => {
     setMobileMenuOpen(false);
   }, []);
+
+  const handleLogout = useCallback(() => {
+    logout();
+    setMobileMenuOpen(false);
+    router.push('/login');
+    router.refresh();
+  }, [logout, router]);
 
   return (
     <header className="sticky top-0 z-40 h-16 w-full border-b border-border bg-[#FDFBF7]/95 backdrop-blur-md">
@@ -92,7 +107,9 @@ export function Navbar() {
           className="hidden md:flex md:items-center md:gap-1 lg:gap-2"
         >
           {navItems.map((item) => {
-            const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+            const isActive =
+              pathname === item.href ||
+              (item.href !== '/' && pathname.startsWith(`${item.href}/`));
             const IconComponent = item.icon;
             return (
               <Link
@@ -108,55 +125,63 @@ export function Navbar() {
               >
                 <IconComponent className="h-4 w-4 text-secondary" aria-hidden="true" />
                 <span>{item.label}</span>
-                {item.badge && (
-                  <span className="ml-1 inline-flex items-center rounded-full bg-caramel/15 px-2 py-0.5 text-[11px] font-semibold text-caramel">
-                    {item.badge}
-                  </span>
-                )}
               </Link>
             );
           })}
-
-          {/* Quick Demo Showcase Link */}
-          <Link
-            href="/demo"
-            className="ml-3 flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-semibold text-secondary hover:border-caramel hover:text-primary transition-all"
-            aria-label="Halaman Demo & Role Switcher"
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Semua Screen</span>
-          </Link>
         </nav>
 
-        {/* Role Tag & Mobile Menu Trigger */}
+        {/* Auth Status & Action Button */}
         <div className="flex items-center gap-3">
-          {/* Active Mode Pill Indicator */}
-          <div
-            className={cn(
-              'hidden sm:flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium',
-              role === 'admin'
-                ? 'bg-espresso border-espresso text-white'
-                : 'bg-cream border-border text-text-dark'
-            )}
-          >
-            <span
-              className={cn(
-                'h-2 w-2 rounded-full',
-                role === 'buyer'
-                  ? 'bg-emerald-600'
-                  : role === 'seller'
-                  ? 'bg-caramel'
-                  : 'bg-caramel'
-              )}
-              aria-hidden="true"
-            />
-            <span className={cn('text-[11px]', role === 'admin' ? 'text-white/75' : 'text-muted')}>
-              Akses:
-            </span>
-            <span className={cn('font-semibold capitalize', role === 'admin' ? 'text-white' : 'text-primary')}>
-              {role}
-            </span>
-          </div>
+          {currentUser ? (
+            <>
+              <div
+                className={cn(
+                  'hidden sm:flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium',
+                  role === 'admin'
+                    ? 'bg-espresso border-espresso text-white'
+                    : 'bg-cream border-border text-text-dark'
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    role === 'buyer' ? 'bg-emerald-600' : 'bg-caramel'
+                  )}
+                  aria-hidden="true"
+                />
+                <span className={cn('font-semibold', role === 'admin' ? 'text-white' : 'text-primary')}>
+                  {currentUser.name}
+                </span>
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase',
+                    role === 'admin'
+                      ? 'bg-white/15 text-white'
+                      : 'bg-primary/10 text-primary'
+                  )}
+                >
+                  {currentUser.role}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Keluar</span>
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#152e22] transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Masuk</span>
+            </Link>
+          )}
 
           {/* Hamburger button (Mobile) */}
           <button
@@ -179,11 +204,13 @@ export function Navbar() {
       {mobileMenuOpen && (
         <nav
           aria-label="Navigasi Mobile"
-          className="md:hidden border-b border-border bg-[#FDFBF7] px-4 pt-2 pb-4 shadow-lg animate-in slide-in-from-top-2"
+          className="md:hidden border-b border-border bg-[#FDFBF7] px-4 pt-2 pb-4 shadow-lg"
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/' && pathname.startsWith(`${item.href}/`));
               const IconComponent = item.icon;
               return (
                 <Link
@@ -191,34 +218,37 @@ export function Navbar() {
                   href={item.href}
                   onClick={closeMobileMenu}
                   className={cn(
-                    'flex items-center justify-between rounded-lg px-3 py-2.5 text-base font-medium transition-colors',
+                    'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base font-medium transition-colors',
                     isActive
                       ? 'bg-cream text-primary font-semibold'
                       : 'text-text-dark/80 hover:bg-cream hover:text-primary'
                   )}
-                  aria-current={isActive ? 'page' : undefined}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <IconComponent className="h-5 w-5 text-secondary" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge && (
-                    <span className="rounded-full bg-caramel/15 px-2 py-0.5 text-xs font-semibold text-caramel">
-                      {item.badge}
-                    </span>
-                  )}
+                  <IconComponent className="h-5 w-5 text-secondary" aria-hidden="true" />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
 
-            <Link
-              href="/demo"
-              onClick={closeMobileMenu}
-              className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-secondary"
-            >
-              <Layers className="h-4 w-4" aria-hidden="true" />
-              <span>Dev / Showcase Semua Screen</span>
-            </Link>
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2.5 text-sm font-bold text-red-700"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Keluar ({currentUser.name})</span>
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                onClick={closeMobileMenu}
+                className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-white"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Masuk ke Akun</span>
+              </Link>
+            )}
           </div>
         </nav>
       )}

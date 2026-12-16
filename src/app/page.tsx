@@ -9,7 +9,6 @@ import { ProductCard } from '@/components/marketplace/ProductCard';
 import {
   ArrowRight,
   ChevronDown,
-  Sparkles,
   ShieldCheck,
   HandCoins,
   TrendingDown,
@@ -23,21 +22,22 @@ import {
   Store,
 } from 'lucide-react';
 
-
 export default function HomePage() {
   const router = useRouter();
-  const setRole = useRoleStore((s) => s.setRole);
+  const currentUser = useRoleStore((s) => s.currentUser);
   const products = useProductStore((s) => s.products);
 
-  // 3 Featured products
   const featuredProducts = products
     .filter((p) => p.badges.includes('featured') || (p.rating && p.rating.score >= 4.8))
     .slice(0, 3);
 
   const handleSellerCTA = useCallback(() => {
-    setRole('seller');
-    router.push('/seller/dashboard');
-  }, [setRole, router]);
+    if (currentUser?.role === 'seller') {
+      router.push('/seller/dashboard');
+    } else {
+      router.push('/login?mode=register&role=seller&redirect=/seller/dashboard');
+    }
+  }, [currentUser, router]);
 
   return (
     <div className="relative w-full overflow-hidden bg-bg">
@@ -54,27 +54,16 @@ export default function HomePage() {
           aria-hidden="true"
         />
 
-        {/* Floating Badge (Top Right) */}
-        <div className="absolute top-6 right-6 z-10">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-caramel/30 bg-caramel/15 px-3.5 py-1 text-xs font-semibold text-caramel backdrop-blur-md shadow-md animate-pulse">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>GEMASTIK XIX 2026 🏆</span>
-          </div>
-        </div>
-
         {/* Center Hero Content */}
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center">
-          {/* Flojava Wordmark */}
           <h1 className="font-serif text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[76px] drop-shadow-md">
             Flojava
           </h1>
 
-          {/* Tagline */}
           <p className="mt-3 font-sans text-lg sm:text-xl font-bold tracking-wide text-[#C67B3A]">
             Marketplace Komoditas Specialty Indonesia
           </p>
 
-          {/* Sub-tagline */}
           <p className="mt-4 max-w-[480px] font-sans text-sm sm:text-base leading-relaxed text-white/70">
             Menghubungkan koperasi petani lokal dengan industri kafe, roastery, dan pabrik pengolahan secara langsung.
           </p>
@@ -113,7 +102,6 @@ export default function HomePage() {
       <section className="border-b border-border bg-white py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3 text-center divide-y md:divide-y-0 md:divide-x divide-border">
-            {/* Stat 1 */}
             <div className="flex flex-col items-center px-4 py-2">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-primary mb-3">
                 <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -126,7 +114,6 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Stat 2 */}
             <div className="flex flex-col items-center px-4 py-2">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-secondary mb-3">
                 <HandCoins className="h-6 w-6" aria-hidden="true" />
@@ -139,7 +126,6 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Stat 3 */}
             <div className="flex flex-col items-center px-4 py-2">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-caramel mb-3">
                 <TrendingDown className="h-6 w-6" aria-hidden="true" />
@@ -173,7 +159,6 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3 relative">
-            {/* Step 1 */}
             <div className="relative rounded-3xl border border-border bg-white p-8 shadow-sm flex flex-col items-start transition-all hover:shadow-md">
               <div className="flex items-center justify-between w-full mb-6">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-primary font-serif font-bold text-xl">
@@ -189,7 +174,6 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Step 2 */}
             <div className="relative rounded-3xl border border-caramel/40 bg-white p-8 shadow-sm flex flex-col items-start transition-all hover:shadow-md">
               <div className="flex items-center justify-between w-full mb-6">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-caramel/15 text-caramel font-serif font-bold text-xl">
@@ -205,7 +189,6 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Step 3 */}
             <div className="relative rounded-3xl border border-border bg-white p-8 shadow-sm flex flex-col items-start transition-all hover:shadow-md">
               <div className="flex items-center justify-between w-full mb-6">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-secondary font-serif font-bold text-xl">
@@ -277,7 +260,6 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Category 1: Kopi & Cokelat */}
             <Link
               href="/marketplace?category=coffee"
               className="group flex flex-col justify-between rounded-3xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-caramel hover:shadow-xl"
@@ -299,7 +281,6 @@ export default function HomePage() {
               </div>
             </Link>
 
-            {/* Category 2: Rempah Dapur */}
             <Link
               href="/marketplace?category=spices"
               className="group flex flex-col justify-between rounded-3xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-caramel hover:shadow-xl"
@@ -321,7 +302,6 @@ export default function HomePage() {
               </div>
             </Link>
 
-            {/* Category 3: Herbal & Jamu */}
             <Link
               href="/marketplace?category=herbal"
               className="group flex flex-col justify-between rounded-3xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-caramel hover:shadow-xl"
@@ -343,7 +323,6 @@ export default function HomePage() {
               </div>
             </Link>
 
-            {/* Category 4: Minyak Atsiri */}
             <Link
               href="/marketplace?category=essential-oil"
               className="group flex flex-col justify-between rounded-3xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-caramel hover:shadow-xl"
@@ -373,7 +352,6 @@ export default function HomePage() {
       {/* ========================================================= */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#8C6239] to-[#6B4A2A] p-8 sm:p-14 text-white shadow-2xl">
-          {/* Subtle decorative grain background */}
           <div
             className="pointer-events-none absolute inset-0 opacity-10"
             style={{
