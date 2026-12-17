@@ -48,10 +48,14 @@ export default function ProductDetailPage() {
   const handleVariantSelect = useCallback(
     (variant: PackagingVariant, qty: number) => {
       if (!product) return;
+      if (!currentUser) {
+        router.push(`/login?redirect=/product/${slug}`);
+        return;
+      }
       addItemToCart(product.id, variant.id, qty);
       setCartItem({ variant, qty });
     },
-    [product, addItemToCart]
+    [product, currentUser, router, slug, addItemToCart]
   );
 
   const handleProceedToCheckout = useCallback(() => {
@@ -161,10 +165,10 @@ export default function ProductDetailPage() {
                   product.stock === 'in-stock'
                     ? 'bg-emerald-500'
                     : product.stock === 'low-stock'
-                    ? 'bg-amber-500 animate-ping'
-                    : product.stock === 'pre-order'
-                    ? 'bg-sky-500'
-                    : 'bg-rose-500'
+                      ? 'bg-amber-500 animate-ping'
+                      : product.stock === 'pre-order'
+                        ? 'bg-sky-500'
+                        : 'bg-rose-500'
                 )}
                 aria-hidden="true"
               />
@@ -172,10 +176,10 @@ export default function ProductDetailPage() {
                 {product.stock === 'in-stock'
                   ? `Stok Tersedia (${formatWeight(product.stockKg)})`
                   : product.stock === 'low-stock'
-                  ? `Stok Menipis (${formatWeight(product.stockKg)})`
-                  : product.stock === 'pre-order'
-                  ? `Pre-Order Panen (${formatWeight(product.stockKg)})`
-                  : 'Stok Kosong'}
+                    ? `Stok Menipis (${formatWeight(product.stockKg)})`
+                    : product.stock === 'pre-order'
+                      ? `Pre-Order Panen (${formatWeight(product.stockKg)})`
+                      : 'Stok Kosong'}
               </span>
             </div>
           </div>

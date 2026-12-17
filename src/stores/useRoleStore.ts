@@ -2,12 +2,23 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Role } from '@/types/user';
 
+export interface ShippingAddress {
+  recipientName: string;
+  phone: string;
+  fullAddress: string;
+  city: string;
+  postalCode: string;
+}
+
 export interface AuthAccount {
   id: string;
+  username: string;
   name: string;
   email: string;
+  phone?: string;
   role: Role;
   organization: string;
+  address?: ShippingAddress;
 }
 
 interface StoredAccount extends AuthAccount {
@@ -17,24 +28,30 @@ interface StoredAccount extends AuthAccount {
 const DEFAULT_ACCOUNTS: Record<string, StoredAccount> = {
   'buyer@flojava.id': {
     id: 'usr-buyer-01',
+    username: 'andi_roastery',
     name: 'Andi Pratama',
     email: 'buyer@flojava.id',
+    phone: '081234567890',
     password: 'buyer123',
     role: 'buyer',
     organization: 'Kala Cerita Roastery',
   },
   'seller@flojava.id': {
     id: 'usr-seller-01',
+    username: 'gayo_mandiri',
     name: 'Hendra Wijaya',
     email: 'seller@flojava.id',
+    phone: '081298765432',
     password: 'seller123',
     role: 'seller',
     organization: 'Koperasi Kopi Gayo Mandiri',
   },
   'admin@flojava.id': {
     id: 'usr-admin-01',
+    username: 'admin_flojava',
     name: 'Tasya Gamilah',
     email: 'admin@flojava.id',
+    phone: '085712345678',
     password: 'admin123',
     role: 'admin',
     organization: 'Flojava Platform Governance',
@@ -56,6 +73,8 @@ interface RoleState {
     role: 'buyer' | 'seller';
     organization: string;
   }) => { ok: true; user: AuthAccount } | { ok: false; error: string };
+  updateProfile: (patch: Partial<Pick<AuthAccount, 'name' | 'phone' | 'organization'>>) => void;
+  saveAddress: (address: ShippingAddress) => void;
   logout: () => void;
   setRole: (role: Role) => void;
   toggle: () => void;
@@ -83,7 +102,6 @@ export const useRoleStore = create<RoleState>()(
         if (!found || found.password !== password) {
           return { ok: false, error: 'Email belum terdaftar atau kata sandi salah.' };
         }
-
         const { password: _pwd, ...user } = found;
         void _pwd;
         setRoleCookie(user.role);
@@ -100,11 +118,13 @@ export const useRoleStore = create<RoleState>()(
           return { ok: false, error: 'Kata sandi minimal 6 karakter.' };
         }
         if (get().accounts[normalized]) {
-          return { ok: false, error: 'Email ini sudah terdaftar. Silakan masuk (Login).' };
+          return { ok: false, error: 'Email ini sudah terdaftar. Silakan masuk.' };
         }
 
+        const username = normalized.split('@')[0].replace(/[^a-z0-9_]/gi, '_');
         const newAccount: StoredAccount = {
           id: `usr-${Date.now()}`,
+          username,
           name: name.trim(),
           email: normalized,
           password,
@@ -114,15 +134,43 @@ export const useRoleStore = create<RoleState>()(
 
         const { password: _pwd, ...publicUser } = newAccount;
         void _pwd;
-
         setRoleCookie(role);
         set((state) => ({
           accounts: { ...state.accounts, [normalized]: newAccount },
           role,
           currentUser: publicUser,
         }));
-
         return { ok: true, user: publicUser };
+      },
+
+      updateProfile: (patch) => {
+        const user = get().currentUser;
+        if (!user) return;
+        const updatedUser: AuthAccount = { ...user, ...patch };
+        set((state) => {
+          const existing = state.accounts[user.email];
+          return {
+            currentUser: updatedUser,
+            accounts: existing
+              ? { ...state.accounts, [user.email]: { ...existing, ...patch } }
+              : state.accounts,
+          };
+        });
+      },
+
+      saveAddress: (address) => {
+        const user = get().currentUser;
+        if (!user) return;
+        const updatedUser: AuthAccount = { ...user, address };
+        set((state) => {
+          const existing = state.accounts[user.email];
+          return {
+            currentUser: updatedUser,
+            accounts: existing
+              ? { ...state.accounts, [user.email]: { ...existing, address } }
+              : state.accounts,
+          };
+        });
       },
 
       logout: () => {
@@ -137,8 +185,6 @@ export const useRoleStore = create<RoleState>()(
 
       toggle: () => {},
     }),
-    {
-      name: 'flojava-auth-session',
-    }
+    { name: 'flojava-auth-session' }
   )
 );

@@ -6,31 +6,31 @@ export function middleware(request: NextRequest) {
   const roleCookie = request.cookies.get('flojava_role')?.value;
 
   // Proteksi rute Admin
-  if (pathname.startsWith('/admin')) {
-    if (roleCookie !== 'admin') {
-      const loginUrl = new URL('/login', request.url);
-      loginUrl.searchParams.set('redirect', pathname);
-      loginUrl.searchParams.set('requiredRole', 'admin');
-      return NextResponse.redirect(loginUrl);
-    }
+  if (pathname.startsWith('/admin') && roleCookie !== 'admin') {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    loginUrl.searchParams.set('requiredRole', 'admin');
+    return NextResponse.redirect(loginUrl);
   }
 
   // Proteksi rute Seller
-  if (pathname.startsWith('/seller')) {
-    if (roleCookie !== 'seller') {
-      const loginUrl = new URL('/login', request.url);
-      loginUrl.searchParams.set('redirect', pathname);
-      loginUrl.searchParams.set('requiredRole', 'seller');
-      return NextResponse.redirect(loginUrl);
-    }
+  if (pathname.startsWith('/seller') && roleCookie !== 'seller') {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    loginUrl.searchParams.set('requiredRole', 'seller');
+    return NextResponse.redirect(loginUrl);
   }
 
-  // Proteksi rute RFQ & Checkout khusus Buyer yang sudah login
-  if (pathname.startsWith('/rfq') || pathname.startsWith('/checkout')) {
-    if (roleCookie !== 'buyer') {
+  // Proteksi rute RFQ, Keranjang, Checkout & Akun (wajib login)
+  if (
+    pathname.startsWith('/rfq') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/cart') ||
+    pathname.startsWith('/user')
+  ) {
+    if (!roleCookie) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
-      loginUrl.searchParams.set('requiredRole', 'buyer');
       return NextResponse.redirect(loginUrl);
     }
   }
@@ -39,5 +39,12 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/seller/:path*', '/rfq/:path*', '/checkout/:path*'],
+  matcher: [
+    '/admin/:path*',
+    '/seller/:path*',
+    '/rfq/:path*',
+    '/checkout/:path*',
+    '/cart/:path*',
+    '/user/:path*',
+  ],
 };

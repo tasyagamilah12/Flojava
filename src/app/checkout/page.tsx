@@ -7,6 +7,7 @@ import { useProductStore } from '@/stores/useProductStore';
 import { useReservationStore, FailedReserveLine } from '@/stores/useReservationStore';
 import { useCartStore } from '@/stores/useCartStore';
 import { useRoleStore } from '@/stores/useRoleStore';
+import { useOrderStore } from '@/stores/useOrderStore';
 import { useClockStore, getNow } from '@/stores/useClockStore';
 import { formatPrice } from '@/utils/formatters';
 import { cn } from '@/utils/cn';
@@ -21,6 +22,7 @@ import {
   Tag,
   Sparkles,
   ShoppingBag,
+  MapPin,
 } from 'lucide-react';
 
 const CHECKOUT_REF_ID = 'checkout-user-session';
@@ -37,6 +39,7 @@ export default function CheckoutPage() {
   const currentUser = useRoleStore((s) => s.currentUser);
   const { reservations, reserveItems, release, confirm, sweep } = useReservationStore();
   const { items: cartItems, updateQty, removeItem, clearCart } = useCartStore();
+  const addOrder = useOrderStore((s) => s.addOrder);
   const offsetMs = useClockStore((s) => s.offsetMs);
 
   const ownerId = currentUser?.id ?? 'current-buyer';
@@ -51,6 +54,8 @@ export default function CheckoutPage() {
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [shippingMethod, setShippingMethod] = useState<'Reguler (Rp 15.000)' | 'Hemat Kargo (Rp 10.000)'>('Reguler (Rp 15.000)');
+  const [paymentMethod, setPaymentMethod] = useState<'Transfer Bank / VA' | 'QRIS' | 'COD - Cek Dulu'>('Transfer Bank / VA');
 
   // Kunci stok saat item keranjang tersedia atau berubah
   useEffect(() => {
@@ -125,17 +130,7 @@ export default function CheckoutPage() {
 
   const handleCancelCheckout = () => {
     release(CHECKOUT_REF_ID);
-    router.push('/marketplace');
-  };
-
-  const handleConfirmPayment = () => {
-    const res = confirm(CHECKOUT_REF_ID);
-    if (res.ok) {
-      clearCart();
-      setIsSuccessModalOpen(true);
-    } else {
-      setIsExpiredModalOpen(true);
-    }
+    router.push('/cart');
   };
 
   const detailedItems = cartItems.map((item) => {
@@ -148,7 +143,7 @@ export default function CheckoutPage() {
     return {
       ...item,
       productName: product?.name ?? 'Produk Kopi',
-      variantLabel: variant ? `${variant.size}${variant.unit}` : '',
+      variantLabel: variant ? `${variant.size}${variant.unit}` : 'Standar',
       basePrice,
       unitPrice,
       isBulkDiscount,
@@ -156,6 +151,7 @@ export default function CheckoutPage() {
   });
 
   const subtotal = detailedItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const shippingCost = detailedItems.length === 0 ? 0 : shippingMethod.includes('Kargo') ? 10000 : 15000;
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon || !VALID_COUPONS[appliedCoupon]) return 0;
@@ -164,7 +160,41 @@ export default function CheckoutPage() {
     return Math.min(subtotal, c.value);
   }, [appliedCoupon, subtotal]);
 
-  const grandTotal = Math.max(0, subtotal - couponDiscount);
+  const grandTotal = Math.max(0, subtotal + shippingCost - couponDiscount);
+
+  const handleConfirmPayment = () => {
+    if (!currentUser?.address) {
+      router.push('/user/profile');
+      return;
+    }
+
+    const res = confirm(CHECKOUT_REF_ID);
+    if (res.ok) {
+      addOrder({
+        id: `FLJ-${Date.now().toString().slice(-6)}`,
+        userId: currentUser.id,
+        createdAt: new Date().toISOString(),
+        status: 'dikemas',
+        items: detailedItems.map((i) => ({
+          productId: i.productId,
+          productName: i.productName,
+          variantLabel: i.variantLabel,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+        })),
+        shippingMethod,
+        shippingCost,
+        paymentMethod,
+        discount: couponDiscount,
+        total: grandTotal,
+        recipientAddress: `${currentUser.address.recipientName} (${currentUser.address.phone}) — ${currentUser.address.fullAddress}, ${currentUser.address.city} ${currentUser.address.postalCode}`,
+      });
+      clearCart();
+      setIsSuccessModalOpen(true);
+    } else {
+      setIsExpiredModalOpen(true);
+    }
+  };
 
   const isAmber = remainingMs > 0 && remainingMs < 3 * 60 * 1000;
   const isRed = remainingMs > 0 && remainingMs < 60 * 1000;
@@ -204,9 +234,45 @@ export default function CheckoutPage() {
           onClick={handleCancelCheckout}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-primary"
         >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Marketplace
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Keranjang
         </button>
         <h1 className="font-serif text-2xl font-bold text-primary">Checkout Pesanan</h1>
+      </div>
+
+      {/* Blok Alamat Pengiriman */}
+      <div className="rounded-3xl border border-border bg-white p-5 shadow-sm space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-bold text-primary">
+            <MapPin className="h-4 w-4 text-caramel" />
+            <span>Alamat Pengiriman</span>
+          </div>
+          <Link
+            href="/user/profile"
+            className="text-xs font-bold text-secondary hover:text-caramel"
+          >
+            {currentUser?.address ? 'Ubah Alamat' : 'Tambah Alamat'}
+          </Link>
+        </div>
+
+        {currentUser?.address ? (
+          <div className="text-xs text-text-dark/80 leading-relaxed">
+            <p className="font-bold text-primary">
+              {currentUser.address.recipientName} ({currentUser.address.phone})
+            </p>
+            <p>
+              {currentUser.address.fullAddress}, {currentUser.address.city}{' '}
+              {currentUser.address.postalCode}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            Anda belum mengisi alamat pengiriman. Silakan lengkapi alamat di{' '}
+            <Link href="/user/profile" className="font-bold underline">
+              halaman Profil &gt; Alamat Pengiriman
+            </Link>{' '}
+            sebelum membuat pesanan.
+          </div>
+        )}
       </div>
 
       {/* Alert Jika Stok Ditahan Pembeli Lain */}
@@ -255,7 +321,7 @@ export default function CheckoutPage() {
       {/* Ringkasan Pesanan */}
       <div className="rounded-3xl border border-border bg-white p-6 shadow-sm space-y-5">
         <div className="flex items-center justify-between border-b border-border pb-3">
-          <h2 className="font-serif text-lg font-bold text-primary">Ringkasan Pesanan</h2>
+          <h2 className="font-serif text-lg font-bold text-primary">Produk Dipesan</h2>
           <span className="inline-flex items-center gap-1 rounded-full bg-cream px-2.5 py-1 text-[10px] font-bold text-secondary">
             <Sparkles className="h-3 w-3 text-caramel" /> Beli &ge; 5 unit diskon otomatis 5%
           </span>
@@ -319,9 +385,36 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        {/* Input Kode Kupon */}
         {detailedItems.length > 0 && (
           <>
+            {/* Opsi Pengiriman & Metode Pembayaran */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-bold text-primary mb-1.5">Opsi Pengiriman</label>
+                <select
+                  value={shippingMethod}
+                  onChange={(e) => setShippingMethod(e.target.value as typeof shippingMethod)}
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
+                >
+                  <option value="Reguler (Rp 15.000)">Reguler (Rp 15.000)</option>
+                  <option value="Hemat Kargo (Rp 10.000)">Hemat Kargo (Rp 10.000)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-primary mb-1.5">Metode Pembayaran</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as typeof paymentMethod)}
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
+                >
+                  <option value="Transfer Bank / VA">Transfer Bank / VA</option>
+                  <option value="QRIS">QRIS</option>
+                  <option value="COD - Cek Dulu">COD - Cek Dulu</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Input Kode Kupon */}
             <div className="rounded-2xl border border-dashed border-caramel/50 bg-[#FDFBF7] p-4 space-y-2">
               <label className="flex items-center gap-1.5 text-xs font-bold text-primary">
                 <Tag className="h-3.5 w-3.5 text-caramel" />
@@ -354,8 +447,12 @@ export default function CheckoutPage() {
             {/* Rincian Biaya */}
             <div className="space-y-1.5 border-t border-border pt-4 text-xs">
               <div className="flex justify-between text-muted">
-                <span>Subtotal</span>
+                <span>Subtotal Produk</span>
                 <span className="font-mono font-semibold text-text-dark">{formatPrice(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>Subtotal Pengiriman</span>
+                <span className="font-mono font-semibold text-text-dark">{formatPrice(shippingCost)}</span>
               </div>
               {couponDiscount > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold">
@@ -371,12 +468,12 @@ export default function CheckoutPage() {
 
             <button
               type="button"
-              disabled={!activeHold || failedLines.length > 0}
+              disabled={!activeHold || failedLines.length > 0 || !currentUser?.address}
               onClick={handleConfirmPayment}
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 text-sm font-bold text-white shadow-md hover:bg-[#152e22] disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed transition-all"
             >
               <CreditCard className="h-4 w-4" />
-              <span>Bayar Sekarang</span>
+              <span>Buat Pesanan</span>
             </button>
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">
@@ -419,20 +516,32 @@ export default function CheckoutPage() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <h3 className="font-serif text-xl font-bold text-primary">Pembayaran Berhasil!</h3>
+            <h3 className="font-serif text-xl font-bold text-primary">Pesanan Berhasil Dibuat!</h3>
             <p className="text-xs text-text-dark/70">
-              Pesanan Anda telah dikonfirmasi dan stok produk di etalase telah diperbarui secara otomatis.
+              Pesanan Anda sudah tercatat dan sedang dikemas. Anda dapat memantaunya di halaman Pesanan Saya.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSuccessModalOpen(false);
-                router.push('/marketplace');
-              }}
-              className="w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-[#152e22]"
-            >
-              Selesai &amp; Kembali ke Marketplace
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSuccessModalOpen(false);
+                  router.push('/user/purchase');
+                }}
+                className="w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-[#152e22]"
+              >
+                Lihat Pesanan Saya
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSuccessModalOpen(false);
+                  router.push('/marketplace');
+                }}
+                className="w-full rounded-xl border border-border py-2.5 text-xs font-bold text-primary hover:bg-cream"
+              >
+                Kembali ke Marketplace
+              </button>
+            </div>
           </div>
         </div>
       )}
